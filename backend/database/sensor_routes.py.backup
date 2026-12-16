@@ -1,0 +1,277 @@
+
+from flask import Blueprint, request, jsonify
+from datetime import datetime, timezone
+import math
+
+from database.db import get_connection
+
+sensor_bp = Blueprint("sensor", __name__)
+
+# Status values accepted from the sensor-processing system
+VALID_STATUSES = {"NORMAL", "WARNING", "ALERT", "UNKNOWN"}
+
+
+def validate_sensor_data(data):
+    """Validate incoming processed sensor information."""
+
+    if not isinstance(data, dict):
+        return None, "A valid JSON object is required"
+
+    sensor_name = data.get("sensor_name")
+    sensor_value = data.get("sensor_value")
+    sensor_status = data.get("sensor_status")
+
+    if not isinstance(sensor_name, str) or not sensor_name.strip():
+        return None, "sensor_name is required"
+
+    if (
+        isinstance(sensor_value, bool)
+        or not isinstance(sensor_value, (int, float))
+        or not math.isfinite(sensor_value)
+    ):
+        return None, "sensor_value must be a finite number"
+
+    if not isinstance(sensor_status, str):
+        return None, "sensor_status must be a string"
+
+    sensor_status = sensor_status.strip().upper()
+
+    if sensor_status not in VALID_STATUSES:
+        return None, "Status must be NORMAL, WARNING, ALERT, or UNKNOWN"
+
+    return {
+        "sensor_name": sensor_name.strip().upper(),
+        "sensor_value": float(sensor_value),
+        "sensor_status": sensor_status,
+        "recorded_at": datetime.now(timezone.utc).isoformat()
+    }, None
+
+
+def save_reading(reading):
+    """Save a validated sensor reading into SQLite."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            INSERT INTO sensor_readings
+            (sensor_name, sensor_value, sensor_status, recorded_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                reading["sensor_name"],
+                reading["sensor_value"],
+                reading["sensor_status"],
+                reading["recorded_at"]
+            )
+        )
+
+        connection.commit()
+        return cursor.lastrowid
+
+    finally:
+        connection.close()
+
+
+def fetch_readings(sensor_name=None):
+    """Retrieve recent sensor readings."""
+
+    connection = get_connection()
+
+    try:
+        if sensor_name:
+            rows = connection.execute(
+                """
+                SELECT id, sensor_name, sensor_value,
+                       sensor_status, recorded_at
+                FROM sensor_readings
+                WHERE sensor_name = ?
+                ORDER BY id DESC
+                LIMIT 100
+                """,
+                (sensor_name.upper(),)
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                """
+                SELECT id, sensor_name, sensor_value,
+                       sensor_status, recorded_at
+                FROM sensor_readings
+                ORDER BY id DESC
+                LIMIT 100
+                """
+            ).fetchall()
+
+        return [dict(row) for row in rows]
+
+    finally:
+        connection.close()
+
+
+# -------------------------------------------------
+# GENERIC SENSOR API
+# -------------------------------------------------
+
+@sensor_bp.route("/api/sensor/readings", methods=["POST"])
+def receive_sensor_reading():
+
+    data = request.get_json(silent=True)
+    reading, error = validate_sensor_data(data)
+
+    if error:
+        return jsonify({"success": False, "error": error}), 400
+
+    try:
+        reading_id = save_reading(reading)
+
+        return jsonify({
+            "success": True,
+            "message": "Sensor reading saved",
+            "reading_id": reading_id,
+            "reading": reading
+        }), 201
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Database could not save the reading"
+        }), 500
+
+
+@sensor_bp.route("/api/sensor/readings", methods=["GET"])
+def get_sensor_readings():
+
+    sensor_name = request.args.get("sensor_name")
+
+    try:
+        readings = fetch_readings(sensor_name)
+
+        return jsonify({
+            "success": True,
+            "count": len(readings),
+            "readings": readings
+        }), 200
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Could not retrieve sensor readings"
+        }), 500
+
+
+# -------------------------------------------------
+# ALCOHOL SENSOR API (MQ-3)
+# -------------------------------------------------
+
+@sensor_bp.route("/api/alcohol/readings", methods=["POST"])
+def receive_alcohol_reading():
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "A valid JSON object is required"
+        }), 400
+
+    # The alcohol endpoint identifies the sensor as MQ-3.
+    alcohol_data = {
+        "sensor_name": "MQ-3",
+        "sensor_value": data.get("sensor_value"),
+        "sensor_status": data.get("sensor_status")
+    }
+
+    reading, error = validate_sensor_data(alcohol_data)
+
+    if error:
+        return jsonify({"success": False, "error": error}), 400
+
+    try:
+        reading_id = save_reading(reading)
+
+        return jsonify({
+            "success": True,
+            "message": "Alcohol sensor reading saved",
+            "reading_id": reading_id,
+            "reading": reading
+        }), 201
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Could not save alcohol sensor reading"
+        }), 500
+
+
+@sensor_bp.route("/api/alcohol/readings", methods=["GET"])
+def get_alcohol_readings():
+
+    try:
+        readings = fetch_readings("MQ-3")
+
+        return jsonify({
+            "success": True,
+            "count": len(readings),
+            "readings": readings
+        }), 200
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Could not retrieve alcohol readings"
+        }), 500
+
+@sensor_bp.route("/api/sensor-data", methods=["POST"])
+def receive_sensor_data():
+
+    data = request.get_json(silent=True)
+
+    reading, error = validate_sensor_data(data)
+
+    if error:
+        return jsonify({
+            "success": False,
+            "error": error
+        }), 400
+
+    try:
+        reading_id = save_reading(reading)
+
+        return jsonify({
+            "success": True,
+            "message": "Sensor data received and stored successfully",
+            "reading_id": reading_id,
+            "reading": reading
+        }), 201
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Database could not save sensor data"
+        }), 500
+
+
+@sensor_bp.route("/api/sensor-data/latest", methods=["GET"])
+def get_latest_sensor_data():
+
+    try:
+        readings = fetch_readings()
+
+        if not readings:
+            return jsonify({
+                "success": True,
+                "message": "No sensor readings found",
+                "reading": None
+            }), 200
+
+        return jsonify({
+            "success": True,
+            "reading": readings[0]
+        }), 200
+
+    except Exception:
+        return jsonify({
+            "success": False,
+            "error": "Could not retrieve latest sensor data"
+        }), 500

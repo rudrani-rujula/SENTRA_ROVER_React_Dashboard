@@ -1,0 +1,34 @@
+
+# Python environments
+venv/
+venv314/
+__pycache__/
+*.pyc
+
+# React
+node_modules/
+dist/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.sqlite3
+
+# Calibration data
+backend/calibration_images/
+
+# Raw road datasets
+backend/additional_ai/road_dataset/raw_videos/
+
+# IDE
+.vscode/
+
+# Logs
+*.log
+backend/additional_ai/road_dataset/raw_videos/
+backend/calibration_images/
+backend/database/*.db

@@ -1,0 +1,68 @@
+{
+    "success": true,
+    "calibration_method": "CHECKERBOARD",
+    "camera_resolution": {
+        "width": 640,
+        "height": 480
+    },
+    "checkerboard": {
+        "inner_columns": 9,
+        "inner_rows": 6,
+        "square_size_mm": 25.0
+    },
+    "camera_matrix": [
+        [
+            459.0247133986651,
+            0.0,
+            327.60495315224813
+        ],
+        [
+            0.0,
+            460.0506070204535,
+            243.72800952290856
+        ],
+        [
+            0.0,
+            0.0,
+            1.0
+        ]
+    ],
+    "distortion_coefficients": [
+        0.06557329351469722,
+        -0.40645642559042455,
+        0.0007263202126447765,
+        0.01183148882219273,
+        0.4885934425392109
+    ],
+    "focal_length_pixels": {
+        "fx": 459.0247133986651,
+        "fy": 460.0506070204535
+    },
+    "rms_reprojection_error": 0.14083132800078416,
+    "mean_reprojection_error": 0.01866337126329059,
+    "images_used": 20,
+    "successful_images": [
+        "calibration_1797242632410.jpg",
+        "calibration_1797242638540.jpg",
+        "calibration_1797242656689.jpg",
+        "calibration_1797242666508.jpg",
+        "calibration_1797242680494.jpg",
+        "calibration_1797242685532.jpg",
+        "calibration_1797242709429.jpg",
+        "calibration_1797242734131.jpg",
+        "calibration_1797242745394.jpg",
+        "calibration_1797242763141.jpg",
+        "calibration_1797242773722.jpg",
+        "calibration_1797242795393.jpg",
+        "calibration_1797242804180.jpg",
+        "calibration_1797242941739.jpg",
+        "calibration_1797242957557.jpg",
+        "calibration_1797242964495.jpg",
+        "calibration_1797242967878.jpg",
+        "calibration_1797242973896.jpg",
+        "calibration_1797242979901.jpg",
+        "calibration_1797242985027.jpg"
+    ],
+    "rejected_images": [],
+    "status": "CALIBRATION_COMPUTED_PENDING_VALIDATION"
+}

@@ -1,0 +1,11 @@
+
+# SENTRA ROVER - Lane Segmentation Dataset
+
+path: D:/6/CPE/SENTRA_ROVER_React_Dashboard/backend/additional_ai/road_dataset
+
+train: images/train
+val: images/validation
+test: images/test
+
+names:
+  0: lane_marking
