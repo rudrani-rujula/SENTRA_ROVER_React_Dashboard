@@ -1,135 +1,115 @@
 @echo off
-setlocal EnableExtensions
-title SENTRA ROVER - ONE CLICK LAUNCHER
+setlocal
+title SENTRA ROVER - SYSTEM LAUNCHER
 color 0B
 
 cd /d "%~dp0"
 
 echo.
-echo ==================================================
-echo             SENTRA ROVER
-echo          ONE CLICK STARTUP SYSTEM
-echo ==================================================
+echo ==========================================
+echo        SENTRA ROVER SYSTEM
+echo ==========================================
 echo.
 
-:: STEP 1 - CHECK PROJECT FILES
+:: CHECK PROJECT FILES
 
-echo [1/6] Checking project files...
-
-if not exist "package.json" goto ERROR_PACKAGE
-if not exist "src\App.jsx" goto ERROR_APP
-if not exist "backend\main.py" goto ERROR_BACKEND
-if not exist "backend\venv314\Scripts\python.exe" goto ERROR_PYTHON
-
-echo Project files verified.
-
-:: STEP 2 - CHECK NODE AND NPM
-
-echo.
-echo [2/6] Checking Node.js and npm...
-
-where node >nul 2>&1
-if errorlevel 1 goto ERROR_NODE
-
-where npm >nul 2>&1
-if errorlevel 1 goto ERROR_NPM
-
-:: STEP 3 - CHECK FRONTEND DEPENDENCIES
-
-echo.
-echo [3/6] Checking frontend dependencies...
-
-if not exist "node_modules" (
-    echo Installing frontend packages...
-    call npm install
-    if errorlevel 1 goto ERROR_INSTALL
+if not exist "package.json" (
+    echo ERROR: package.json not found.
+    pause
+    exit /b 1
 )
 
-:: STEP 4 - CHECK BACKEND
+if not exist "backend\main.py" (
+    echo ERROR: backend\main.py not found.
+    pause
+    exit /b 1
+)
 
-echo.
-echo [4/6] Checking Flask backend...
+if not exist "backend\venv314\Scripts\python.exe" (
+    echo ERROR: Python virtual environment not found.
+    pause
+    exit /b 1
+)
 
-"backend\venv314\Scripts\python.exe" -m py_compile "backend\main.py"
-if errorlevel 1 goto ERROR_COMPILE
+where npm >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: Node.js or npm is not installed.
+    pause
+    exit /b 1
+)
 
-:: STEP 5 - START BACKEND
+:: INSTALL FRONTEND DEPENDENCIES IF NEEDED
 
-echo.
-echo [5/6] Starting Flask backend...
+if not exist "node_modules" (
+    echo Installing frontend dependencies...
+    call npm install
+    if errorlevel 1 (
+        echo ERROR: npm install failed.
+        pause
+        exit /b 1
+    )
+)
 
-start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k "call venv314\Scripts\activate.bat && python main.py"
+:: CHECK WHETHER BACKEND IS ALREADY RUNNING
 
-echo Waiting for backend...
-timeout /t 5 /nobreak >nul
+powershell -NoProfile -Command "try { $r=Invoke-WebRequest -Uri 'http://127.0.0.1:5000/api/camera/status' -TimeoutSec 2; exit 0 } catch { exit 1 }"
 
-:: STEP 6 - START FRONTEND
+if errorlevel 1 (
+    echo Starting Flask backend...
+    start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k "call venv314\Scripts\activate.bat && python main.py"
+) else (
+    echo Flask backend is already running.
+)
 
-echo.
-echo [6/6] Starting React frontend...
+:: WAIT FOR BACKEND
 
-start "SENTRA ROVER FRONTEND" /D "%~dp0" cmd /k "npm run dev"
+echo Waiting for Flask backend...
 
-echo Waiting for frontend...
-timeout /t 5 /nobreak >nul
+powershell -NoProfile -Command "$ok=$false; for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -Uri 'http://127.0.0.1:5000/api/camera/status' -TimeoutSec 2; if($r.StatusCode -eq 200){$ok=$true;break}}catch{}; Start-Sleep -Seconds 1}; if(-not $ok){exit 1}"
+
+if errorlevel 1 (
+    echo ERROR: Flask backend did not become ready.
+    echo Check the SENTRA ROVER BACKEND terminal.
+    pause
+    exit /b 1
+)
+
+:: START REACT FRONTEND
+
+echo Starting React frontend...
+
+powershell -NoProfile -Command "try { Invoke-WebRequest -Uri 'http://localhost:5173' -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
+
+if errorlevel 1 (
+    start "SENTRA ROVER FRONTEND" /D "%~dp0" cmd /k "npm run dev -- --host 127.0.0.1"
+)
+
+:: WAIT FOR FRONTEND
+
+echo Waiting for React frontend...
+
+powershell -NoProfile -Command "$ok=$false; for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -Uri 'http://localhost:5173' -TimeoutSec 2; if($r.StatusCode -eq 200){$ok=$true;break}}catch{}; Start-Sleep -Seconds 1}; if(-not $ok){exit 1}"
+
+if errorlevel 1 (
+    echo ERROR: React frontend did not become ready.
+    pause
+    exit /b 1
+)
 
 :: OPEN DASHBOARD
 
 echo.
-echo Opening SENTRA ROVER dashboard...
+echo ==========================================
+echo       SENTRA ROVER IS READY
+echo ==========================================
+echo.
+echo Backend:  http://127.0.0.1:5000
+echo Frontend: http://localhost:5173
+echo.
+echo Open the dashboard and start camera pages.
+echo Keep both terminal windows open.
+echo ==========================================
 
 start "" "http://localhost:5173"
 
-echo.
-echo ==================================================
-echo           SENTRA ROVER LAUNCHED
-echo ==================================================
-echo.
-echo Dashboard: http://localhost:5173
-echo Backend:   http://127.0.0.1:5000
-echo.
-echo Keep both terminal windows open.
-echo.
 pause
-exit /b 0
-
-:: ERROR HANDLING
-
-:ERROR_PACKAGE
-echo ERROR: package.json not found.
-goto FAILED
-
-:ERROR_APP
-echo ERROR: src\App.jsx not found.
-goto FAILED
-
-:ERROR_BACKEND
-echo ERROR: backend\main.py not found.
-goto FAILED
-
-:ERROR_PYTHON
-echo ERROR: Python virtual environment not found.
-goto FAILED
-
-:ERROR_NODE
-echo ERROR: Node.js not installed.
-goto FAILED
-
-:ERROR_NPM
-echo ERROR: npm not installed.
-goto FAILED
-
-:ERROR_INSTALL
-echo ERROR: npm installation failed.
-goto FAILED
-
-:ERROR_COMPILE
-echo ERROR: Backend syntax check failed.
-goto FAILED
-
-:FAILED
-echo.
-echo SENTRA ROVER STARTUP FAILED.
-echo Please check the error above.
-pause
-exit /b 1
