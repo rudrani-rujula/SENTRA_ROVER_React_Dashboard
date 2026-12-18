@@ -1,178 +1,135 @@
-
 @echo off
-setlocal
-title SENTRA ROVER - Complete System Launcher
+setlocal EnableExtensions
+title SENTRA ROVER - ONE CLICK LAUNCHER
 color 0B
 
 cd /d "%~dp0"
 
 echo.
 echo ==================================================
-echo             SENTRA ROVER SYSTEM
-echo                 INITIALIZING
+echo             SENTRA ROVER
+echo          ONE CLICK STARTUP SYSTEM
 echo ==================================================
 echo.
 
-:: ==========================================
-:: 1. CHECK PROJECT STRUCTURE
-:: ==========================================
+:: STEP 1 - CHECK PROJECT FILES
 
-echo [1/6] Checking project structure...
+echo [1/6] Checking project files...
 
-if not exist "package.json" (
-    echo ERROR: package.json is missing.
-    goto ERROR
-)
+if not exist "package.json" goto ERROR_PACKAGE
+if not exist "src\App.jsx" goto ERROR_APP
+if not exist "backend\main.py" goto ERROR_BACKEND
+if not exist "backend\venv314\Scripts\python.exe" goto ERROR_PYTHON
 
-if not exist "src\App.jsx" (
-    echo ERROR: src\App.jsx is missing.
-    goto ERROR
-)
+echo Project files verified.
 
-if not exist "backend\main.py" (
-    echo ERROR: backend\main.py is missing.
-    goto ERROR
-)
-
-if not exist "backend\venv314\Scripts\python.exe" (
-    echo ERROR: Python virtual environment is missing.
-    goto ERROR
-)
-
-echo Project files found.
-
-:: ==========================================
-:: 2. CHECK NODE AND NPM
-:: ==========================================
+:: STEP 2 - CHECK NODE AND NPM
 
 echo.
 echo [2/6] Checking Node.js and npm...
 
 where node >nul 2>&1
-if errorlevel 1 (
-    echo ERROR: Node.js is not installed or not in PATH.
-    goto ERROR
-)
+if errorlevel 1 goto ERROR_NODE
 
 where npm >nul 2>&1
-if errorlevel 1 (
-    echo ERROR: npm is not installed or not in PATH.
-    goto ERROR
-)
+if errorlevel 1 goto ERROR_NPM
 
-node --version
-call npm --version
-
-:: ==========================================
-:: 3. CHECK FRONTEND DEPENDENCIES
-:: ==========================================
+:: STEP 3 - CHECK FRONTEND DEPENDENCIES
 
 echo.
 echo [3/6] Checking frontend dependencies...
 
 if not exist "node_modules" (
-    echo Installing frontend dependencies...
+    echo Installing frontend packages...
     call npm install
-
-    if errorlevel 1 (
-        echo ERROR: Frontend dependency installation failed.
-        goto ERROR
-    )
+    if errorlevel 1 goto ERROR_INSTALL
 )
 
-:: ==========================================
-:: 4. CHECK BACKEND PYTHON MODULES
-:: ==========================================
+:: STEP 4 - CHECK BACKEND
 
 echo.
-echo [4/6] Checking backend Python modules...
+echo [4/6] Checking Flask backend...
 
 "backend\venv314\Scripts\python.exe" -m py_compile "backend\main.py"
+if errorlevel 1 goto ERROR_COMPILE
 
-if errorlevel 1 (
-    echo ERROR: Backend main.py has a Python syntax error.
-    goto ERROR
-)
-
-echo Backend entry point passed syntax check.
-
-:: ==========================================
-:: 5. START FLASK BACKEND
-:: ==========================================
+:: STEP 5 - START BACKEND
 
 echo.
 echo [5/6] Starting Flask backend...
-echo.
 
 start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k "call venv314\Scripts\activate.bat && python main.py"
 
-:: Allow backend initialization
-timeout /t 4 /nobreak >nul
+echo Waiting for backend...
+timeout /t 5 /nobreak >nul
 
-:: ==========================================
-:: 6. START REACT FRONTEND
-:: ==========================================
+:: STEP 6 - START FRONTEND
 
 echo.
 echo [6/6] Starting React frontend...
-echo.
 
 start "SENTRA ROVER FRONTEND" /D "%~dp0" cmd /k "npm run dev"
 
-:: ==========================================
-:: LAUNCH SUMMARY
-:: ==========================================
+echo Waiting for frontend...
+timeout /t 5 /nobreak >nul
+
+:: OPEN DASHBOARD
+
+echo.
+echo Opening SENTRA ROVER dashboard...
+
+start "" "http://localhost:5173"
 
 echo.
 echo ==================================================
-echo             SENTRA ROVER LAUNCHING
+echo           SENTRA ROVER LAUNCHED
 echo ==================================================
 echo.
-echo BACKEND:
-echo http://127.0.0.1:5000
+echo Dashboard: http://localhost:5173
+echo Backend:   http://127.0.0.1:5000
 echo.
-echo FRONTEND:
-echo http://localhost:5173
-echo.
-echo BACKEND MODULES
-echo - Driver Monitoring
-echo - Road Camera and YOLO Detection
-echo - Object Tracking
-echo - Distance Estimation
-echo - Distance Stability
-echo - Camera Calibration
-echo - Distance Validation
-echo.
-echo DASHBOARD MODULES
-echo - Overview
-echo - Driver Monitoring
-echo - Alcohol Monitoring
-echo - Road Safety
-echo - Emergency Center
-echo - Analytics and Reports
-echo - Distance Validation
-echo - Distance Stability
-echo.
-echo IMPORTANT:
 echo Keep both terminal windows open.
-echo Backend and frontend run independently.
-echo Close their windows to stop the services.
-echo ==================================================
 echo.
-
 pause
 exit /b 0
 
-:: ==========================================
-:: ERROR HANDLER
-:: ==========================================
+:: ERROR HANDLING
 
-:ERROR
+:ERROR_PACKAGE
+echo ERROR: package.json not found.
+goto FAILED
+
+:ERROR_APP
+echo ERROR: src\App.jsx not found.
+goto FAILED
+
+:ERROR_BACKEND
+echo ERROR: backend\main.py not found.
+goto FAILED
+
+:ERROR_PYTHON
+echo ERROR: Python virtual environment not found.
+goto FAILED
+
+:ERROR_NODE
+echo ERROR: Node.js not installed.
+goto FAILED
+
+:ERROR_NPM
+echo ERROR: npm not installed.
+goto FAILED
+
+:ERROR_INSTALL
+echo ERROR: npm installation failed.
+goto FAILED
+
+:ERROR_COMPILE
+echo ERROR: Backend syntax check failed.
+goto FAILED
+
+:FAILED
 echo.
-echo ==================================================
-echo STARTUP FAILED
-echo Please check the error shown above.
-echo ==================================================
-echo.
+echo SENTRA ROVER STARTUP FAILED.
+echo Please check the error above.
 pause
 exit /b 1
