@@ -82,10 +82,6 @@ function Driver({ telemetry, cameraStatus, apiError }) {
 
     return () => {
       mounted = false;
-      fetch("http://127.0.0.1:5000/api/camera/stop", {
-        method: "POST",
-        keepalive: true
-      }).catch(() => {});
     };
   }, []);
 

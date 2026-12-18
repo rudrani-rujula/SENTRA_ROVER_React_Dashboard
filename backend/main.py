@@ -44,7 +44,7 @@ app.register_blueprint(reports_bp)
 # Camera 1: Driver monitoring
 # Camera 2: Road object detection
 
-camera_service = CameraService()
+camera_service = CameraService(camera_index=1)
 road_camera_service = RoadCameraService()
 
 
