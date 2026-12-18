@@ -5,8 +5,8 @@ from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
 
 from alcohol_simulation import alcohol_bp, sensor_data
-from database.sensor_routes import sensor_bp
-from database.safety_reports import reports_bp
+from backend.database.sensor_routes import sensor_bp
+from backend.safety_reports import reports_bp
 
 from camera_service import CameraService
 from road_camera_service import RoadCameraService

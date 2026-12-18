@@ -6,13 +6,15 @@ color 0B
 cd /d "%~dp0"
 
 echo.
-echo ==========================================
-echo          SENTRA ROVER SYSTEM
-echo             STARTING UP
-echo ==========================================
+echo ==================================================
+echo              SENTRA ROVER SYSTEM
+echo                 STARTING UP
+echo ==================================================
 echo.
 
-:: CHECK PROJECT FILES
+:: ==========================================
+:: STEP 1 - CHECK PROJECT FILES
+:: ==========================================
 
 echo [1/5] Checking project files...
 
@@ -29,7 +31,9 @@ if errorlevel 1 goto ERROR_CURL
 
 echo All project files found.
 
-:: CHECK FRONTEND DEPENDENCIES
+:: ==========================================
+:: STEP 2 - CHECK REACT DEPENDENCIES
+:: ==========================================
 
 echo.
 echo [2/5] Checking React dependencies...
@@ -40,7 +44,9 @@ if not exist "node_modules" (
     if errorlevel 1 goto ERROR_NPM_INSTALL
 )
 
-:: CHECK BACKEND
+:: ==========================================
+:: STEP 3 - START FLASK BACKEND
+:: ==========================================
 
 echo.
 echo [3/5] Checking Flask backend...
@@ -49,92 +55,109 @@ curl.exe -fsS http://127.0.0.1:5000/api/camera/status >nul 2>&1
 
 if errorlevel 1 (
     echo Starting Flask backend...
-    start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k "call venv314\Scripts\activate.bat && python main.py"
+
+    start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k "set PYTHONPATH=%~dp0;%~dp0backend&& venv314\Scripts\python.exe main.py"
 ) else (
     echo Flask backend is already running.
 )
 
-:: WAIT FOR BACKEND
+:: ==========================================
+:: WAIT FOR FLASK BACKEND
+:: ==========================================
 
-echo Waiting for Flask...
+echo.
+echo Waiting for Flask backend...
 
 set "TRIES=0"
 
 :WAIT_BACKEND
+
 curl.exe -fsS http://127.0.0.1:5000/api/camera/status >nul 2>&1
 
 if not errorlevel 1 goto BACKEND_READY
 
 set /a TRIES+=1
 
-if %TRIES% GEQ 30 goto ERROR_BACKEND_START
+if %TRIES% GEQ 60 goto ERROR_BACKEND_START
 
 timeout /t 1 /nobreak >nul
 goto WAIT_BACKEND
 
 :BACKEND_READY
 
-echo Flask backend connected successfully.
+echo Flask backend connected successfully!
 
-:: START FRONTEND
+:: ==========================================
+:: STEP 4 - START REACT FRONTEND
+:: ==========================================
 
 echo.
-echo [4/5] Starting React frontend...
+echo [4/5] Checking React frontend...
 
 curl.exe -fsS http://localhost:5173 >nul 2>&1
 
 if errorlevel 1 (
-    start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k ""venv314\Scripts\python.exe" main.py"
+    echo Starting React frontend...
+
+    start "SENTRA ROVER FRONTEND" /D "%~dp0" cmd /k "npm run dev -- --host 127.0.0.1"
 ) else (
     echo React frontend is already running.
 )
 
-:: WAIT FOR FRONTEND
+:: ==========================================
+:: WAIT FOR REACT
+:: ==========================================
 
-echo Waiting for React...
+echo.
+echo Waiting for React frontend...
 
 set "TRIES=0"
 
 :WAIT_FRONTEND
+
 curl.exe -fsS http://localhost:5173 >nul 2>&1
 
 if not errorlevel 1 goto FRONTEND_READY
 
 set /a TRIES+=1
 
-if %TRIES% GEQ 30 goto ERROR_FRONTEND_START
+if %TRIES% GEQ 60 goto ERROR_FRONTEND_START
 
 timeout /t 1 /nobreak >nul
 goto WAIT_FRONTEND
 
 :FRONTEND_READY
 
-echo React frontend connected successfully.
+echo React frontend connected successfully!
 
-:: OPEN DASHBOARD
+:: ==========================================
+:: STEP 5 - OPEN DASHBOARD
+:: ==========================================
 
 echo.
-echo [5/5] Opening SENTRA ROVER...
+echo [5/5] Opening SENTRA ROVER dashboard...
 
 start "" "http://localhost:5173"
 
 echo.
-echo ==========================================
-echo        SENTRA ROVER IS READY
-echo ==========================================
+echo ==================================================
+echo              SENTRA ROVER IS READY
+echo ==================================================
 echo.
-echo Backend:  http://127.0.0.1:5000
-echo Frontend: http://localhost:5173
+echo BACKEND:  http://127.0.0.1:5000
+echo FRONTEND: http://localhost:5173
 echo.
 echo Open the camera pages to start monitoring.
 echo Keep both terminal windows open.
-echo ==========================================
+echo ==================================================
 echo.
 
 pause
 exit /b 0
 
+:: ==========================================
 :: ERROR HANDLING
+:: ==========================================
 
 :ERROR_PACKAGE
 echo ERROR: package.json not found.
@@ -153,15 +176,15 @@ echo ERROR: Python environment not found.
 goto FAILED
 
 :ERROR_NPM
-echo ERROR: npm not found. Install Node.js.
+echo ERROR: npm not found.
 goto FAILED
 
 :ERROR_CURL
-echo ERROR: Windows curl.exe not found.
+echo ERROR: curl.exe not found.
 goto FAILED
 
 :ERROR_NPM_INSTALL
-echo ERROR: Frontend dependency installation failed.
+echo ERROR: npm install failed.
 goto FAILED
 
 :ERROR_BACKEND_START
