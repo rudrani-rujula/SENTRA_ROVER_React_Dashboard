@@ -84,7 +84,7 @@ echo [4/5] Starting React frontend...
 curl.exe -fsS http://localhost:5173 >nul 2>&1
 
 if errorlevel 1 (
-    start "SENTRA ROVER FRONTEND" /D "%~dp0" cmd /k "npm run dev -- --host 127.0.0.1"
+    start "SENTRA ROVER BACKEND" /D "%~dp0backend" cmd /k ""venv314\Scripts\python.exe" main.py"
 ) else (
     echo React frontend is already running.
 )
